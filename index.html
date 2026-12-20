@@ -1836,8 +1836,14 @@ document.getElementById('btnAppend').onclick=()=>document.getElementById('append
 document.getElementById('appendInput').onchange=e=>{const f=e.target.files&&e.target.files[0];if(f)handleAppendFile(f);e.target.value='';};
 document.getElementById('poolSearch').oninput=renderPool;
 document.getElementById('evtName').oninput=e=>{state.evtName=e.target.value;save();};
-document.getElementById('btnReset').onclick=async()=>{const ok=await uiConfirm('ล้างการจัดผังและกลับไปเริ่มต้นใหม่ทั้งหมด? (รายชื่อที่เพิ่มเองจะถูกลบด้วย)',{ok:'ล้างทั้งหมด',danger:true});if(!ok)return;
-  localStorage.removeItem(LS_KEY);PEOPLE=BASE_PEOPLE.map(p=>({...p}));rebuild();state=freshState();selTable=null;syncControls();autoArrange();toast('ล้างและจัดผังใหม่แล้ว');};
+function clearAll(){   // ล้างทุกอย่าง: ผัง + รายชื่อ (ในเครื่อง และคลาวด์ถ้าเปิดออนไลน์) → กลับเป็นหน้าว่าง
+  try{localStorage.removeItem(LS_KEY);localStorage.removeItem(LS_DATA);}catch(e){}
+  BASE_PEOPLE=[];PEOPLE=[];rebuild();
+  state=freshState();selTable=null;syncControls();seedUndo();render();
+  if(onlineMode)pushCloud(true);   // เขียนสถานะว่างขึ้นคลาวด์ทันที กันดึงข้อมูลเก่ากลับมา
+}
+document.getElementById('btnReset').onclick=async()=>{const ok=await uiConfirm('ล้างทั้งหมด (ผัง + รายชื่อทั้งหมด) แล้วกลับเป็นหน้าว่าง? ต้องอัปโหลดไฟล์ใหม่อีกครั้ง'+(onlineMode?' — และจะล้างให้ทุกคนที่ใช้ออนไลน์ด้วย':''),{ok:'ล้างทั้งหมด',danger:true});if(!ok)return;
+  clearAll();toast('ล้างข้อมูลทั้งหมดแล้ว — อัปโหลดไฟล์เพื่อเริ่มใหม่');};
 
 function syncControls(){document.getElementById('evtName').value=state.evtName||'';
   document.getElementById('stuTables').value=state.studentTables||0;
@@ -1860,9 +1866,9 @@ function setupCover(){
   else{r.textContent='';go.textContent='เริ่มจัดผัง →';rs.style.display='none';}
 }
 document.getElementById('coverReset').onclick=async()=>{
-  const ok=await uiConfirm('ล้างผังที่บันทึกไว้ทั้งหมด แล้วเริ่มต้นใหม่? (รายชื่อที่เพิ่มเอง และการจัดโต๊ะทั้งหมดจะถูกลบ)',{ok:'ล้างและเริ่มใหม่',danger:true});
+  const ok=await uiConfirm('ล้างทั้งหมด (ผัง + รายชื่อ) แล้วเริ่มงานใหม่?'+(onlineMode?' — และจะล้างให้ทุกคนที่ใช้ออนไลน์ด้วย':''),{ok:'ล้างและเริ่มใหม่',danger:true});
   if(!ok)return;
-  localStorage.removeItem(LS_KEY);PEOPLE=BASE_PEOPLE.map(p=>({...p}));rebuild();state=freshState();selTable=null;syncControls();seedUndo();
+  clearAll();
   document.getElementById('coverName').value='';_coverET='retire';
   document.querySelectorAll('#cover .ctype').forEach(b=>b.classList.toggle('sel',b.dataset.et==='retire'));
   setupCover();toast('ล้างข้อมูลแล้ว เริ่มตั้งค่าใหม่ได้เลย');
