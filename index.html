@@ -577,14 +577,20 @@ function applyRemote(d){
     const c=document.getElementById('cover'); if(c&&state&&state.tables&&state.tables.length)c.classList.remove('on');
   }catch(e){console.error('applyRemote',e);} finally{_applyingRemote=false;}
 }
+let _pendingCloud=false;
 function pushCloud(immediate){
   if(!onlineMode||!fbDoc||_applyingRemote)return;
   clearTimeout(_cloudTimer);
-  const doWrite=async()=>{try{
+  const doWrite=async()=>{_pendingCloud=false;try{
       await fbDoc.set({people:JSON.stringify(BASE_PEOPLE),state:JSON.stringify(state),evtName:(state&&state.evtName)||'',client:_clientId,updatedAt:Date.now()});
     }catch(e){const m=e.code||e.message||'';toast('บันทึกออนไลน์ไม่สำเร็จ'+(m?(': '+m):''));}};
-  if(immediate)doWrite(); else _cloudTimer=setTimeout(doWrite,1200);
+  if(immediate){doWrite();} else {_pendingCloud=true;_cloudTimer=setTimeout(doWrite,1200);}
 }
+function flushCloud(){ if(onlineMode&&_pendingCloud){clearTimeout(_cloudTimer);pushCloud(true);} }   // เซฟคลาวด์ที่ค้างอยู่ทันที
+// เซฟขึ้นคลาวด์ให้ครบก่อนปิด/สลับแท็บ
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushCloud();});
+window.addEventListener('pagehide',flushCloud);
+window.addEventListener('beforeunload',flushCloud);
 
 // ---------- อ่านไฟล์ Excel/CSV ที่หัวคอลัมน์เหมือนเดิม แล้วจัดกลุ่มเอง ----------
 function buildPeople(rows){
