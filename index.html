@@ -369,6 +369,7 @@
     </div>
     <button id="btnExport">📤 ส่งออก / พิมพ์</button>
     <button id="btnOnline" class="ghost" title="ซิงก์ออนไลน์">⚪ ออฟไลน์</button>
+    <button id="btnHome" class="ghost" title="กลับหน้าแรก — เปลี่ยนประเภทงาน/ชื่องาน (ผังที่จัดไว้ไม่หาย)">🏠 หน้าแรก</button>
     <div class="spacer"></div>
     <button id="btnUndo" class="icon ghost" disabled title="ย้อนกลับ (Ctrl+Z)">↶</button>
     <button id="btnRedo" class="icon ghost" disabled title="ทำซ้ำ (Ctrl+Y / Ctrl+Shift+Z)">↷</button>
@@ -1802,6 +1803,7 @@ document.querySelectorAll('[data-addtype]').forEach(btn=>btn.onclick=()=>addEmpt
 document.getElementById('btnUndo').onclick=undo;
 document.getElementById('btnRedo').onclick=redo;
 document.getElementById('btnOnline').onclick=()=>setOnline(!onlineMode);
+document.getElementById('btnHome').onclick=()=>{setupCover();showCover();};  // กลับหน้าแรก (ผังเดิมยังอยู่)
 document.addEventListener('keydown',e=>{
   if(!(e.ctrlKey||e.metaKey))return;
   const k=e.key.toLowerCase();const tag=(e.target.tagName||'').toLowerCase();
