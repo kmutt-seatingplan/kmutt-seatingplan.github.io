@@ -534,7 +534,7 @@ const gcCache={};
 function groupColor(g){ if(SPECIAL_COLORS[g])return SPECIAL_COLORS[g];
   if(gcCache[g])return gcCache[g]; const c=`hsl(${hashHue(g)} 52% 46%)`; gcCache[g]=c; return c; }
 
-let BASE_PEOPLE = RAW_PEOPLE;
+let BASE_PEOPLE = [];                               // เริ่มมาเป็นหน้าว่าง จนกว่าจะอัปโหลดไฟล์รายชื่อ
 (function(){try{const d=localStorage.getItem(LS_DATA);if(d){const arr=JSON.parse(d);if(arr&&arr.length)BASE_PEOPLE=arr;}}catch(e){}})();
 let PEOPLE = BASE_PEOPLE.map(p=>({...p}));
 let byId={}; let state=null; let selTable=null;
@@ -839,6 +839,7 @@ function groupFaculty(g){const m={};PEOPLE.forEach(p=>{if(state.groupOf[p.id]===
   let best='',bn=-1;for(const k in m)if(m[k]>bn){bn=m[k];best=k;}return best;}
 
 function autoArrange(){
+  if(!PEOPLE.length){state.tables=[];selTable=null;save();render();toast('ยังไม่มีข้อมูล — กดเมนู “📋 รายชื่อ → อัปโหลดไฟล์” ก่อนค่ะ');return;}
   const tables=[];let tno=1;
   const push=(seats,section,kind)=>tables.push({id:"T"+(tno++),label:"",seats,section,kind:kind||''});
   const mem={};PEOPLE.forEach(p=>{const g=state.groupOf[p.id];(mem[g]=mem[g]||[]).push(p.id);});
@@ -1044,7 +1045,7 @@ function orderedTables(){return buildFloor().order;}
 function renderFloor(){
   const host=document.getElementById('sections');
   const {rows}=buildFloor();
-  if(!rows.some(r=>r.some(c=>c))){host.innerHTML='<div class="empty-note">ยังไม่มีโต๊ะ — กด “จัดผังอัตโนมัติ” เพื่อเริ่ม</div>';return;}
+  if(!rows.some(r=>r.some(c=>c))){host.innerHTML=PEOPLE.length?'<div class="empty-note">ยังไม่มีโต๊ะ — กด “⚙️ จัดผังอัตโนมัติ” เพื่อเริ่ม</div>':'<div class="empty-note" style="padding:40px 8px;font-size:14px">📋 ยังไม่มีข้อมูลรายชื่อ<br><br>กดเมนู <b>“รายชื่อ → อัปโหลดไฟล์”</b> ด้านบน เพื่อเริ่มจัดผังค่ะ</div>';return;}
   let html='<div class="rows">';let rowNo=0,lastLeft=0,lastRight=0;
   // ช่องว่างจำ "ฝั่ง" ของตัวเอง: ช่องซ้ายวางต่อท้ายโต๊ะซ้ายล่าสุด, ช่องขวาวางต่อท้ายโต๊ะขวาล่าสุด → ลากลงฝั่งถูกต้อง
   rows.forEach(cells=>{
@@ -1865,7 +1866,8 @@ function hideCover(){document.getElementById('cover').classList.remove('on');}
 document.getElementById('coverGo').onclick=()=>{
   state.evtName=(document.getElementById('coverName').value||'').trim();
   const hadTables=state.tables&&state.tables.length;
-  if(_coverET!==state.eventType){setEventType(_coverET);}   // เปลี่ยนประเภท → จัดกลุ่ม/จัดผังใหม่
+  if(!PEOPLE.length){save();render();}                       // ยังไม่มีไฟล์ → หน้าว่าง รออัปโหลด
+  else if(_coverET!==state.eventType){setEventType(_coverET);}   // เปลี่ยนประเภท → จัดกลุ่ม/จัดผังใหม่
   else if(!hadTables){autoArrange();}                        // งานใหม่ยังไม่มีโต๊ะ → จัดผัง
   else{save();render();}                                     // มีผังเดิม → เข้าใช้งานต่อ
   syncControls();hideCover();
@@ -1875,7 +1877,7 @@ rebuild();
 if(!load())state=freshState();
 if(state.removed&&state.removed.length){const rm=new Set(state.removed);PEOPLE=PEOPLE.filter(p=>!rm.has(p.id));}
 rebuild();syncControls();
-if(state.tables&&state.tables.length){render();}  // เตรียมหน้าไว้เบื้องหลัง cover
+render();                                          // แสดงหน้าไว้เบื้องหลัง cover (ว่าง = ข้อความชวนอัปโหลด)
 seedUndo();                                       // ตั้งต้นประวัติย้อนกลับจากสถานะปัจจุบัน
 setupCover();showCover();
 // เริ่มซิงก์ออนไลน์ (เปิดไว้เป็นค่าเริ่มต้น เว้นแต่ผู้ใช้ปิดไว้)
