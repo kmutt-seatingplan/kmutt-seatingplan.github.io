@@ -11,6 +11,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <style>
   :root{
     --bg:#f4f5f7; --panel:#ffffff; --ink:#1f2430; --muted:#6b7280;
@@ -366,6 +368,7 @@
       </div>
     </div>
     <button id="btnExport">📤 ส่งออก / พิมพ์</button>
+    <button id="btnOnline" class="ghost" title="ซิงก์ออนไลน์">⚪ ออฟไลน์</button>
     <div class="spacer"></div>
     <button id="btnUndo" class="icon ghost" disabled title="ย้อนกลับ (Ctrl+Z)">↶</button>
     <button id="btnRedo" class="icon ghost" disabled title="ทำซ้ำ (Ctrl+Y / Ctrl+Shift+Z)">↷</button>
@@ -537,6 +540,52 @@ let PEOPLE = BASE_PEOPLE.map(p=>({...p}));
 let byId={}; let state=null; let selTable=null;
 function rebuild(){byId={};PEOPLE.forEach(p=>byId[p.id]=p);}
 
+// ---------- ซิงก์ออนไลน์เรียลไทม์ (Firebase Firestore) — ทุกคนที่เปิดลิงก์เห็นผังเดียวกัน ----------
+const firebaseConfig={apiKey:"AIzaSyADGPcIYE9VgAPAJLqCOfT6YkwDwALptMQ",authDomain:"seating-plan-kmutt.firebaseapp.com",projectId:"seating-plan-kmutt",storageBucket:"seating-plan-kmutt.firebasestorage.app",messagingSenderId:"1056008246853",appId:"1:1056008246853:web:09f18e1658e30a475db52c"};
+let FB=null, fbDoc=null, onlineMode=false, _fbUnsub=null, _applyingRemote=false, _cloudTimer=null;
+const _clientId=Math.random().toString(36).slice(2)+Date.now();
+function initFirebase(){
+  if(FB)return true;
+  if(typeof firebase==='undefined')return false;
+  try{ if(!firebase.apps.length)firebase.initializeApp(firebaseConfig); FB=firebase.firestore(); fbDoc=FB.collection('plans').doc('main'); return true; }
+  catch(e){console.error('firebase init',e);return false;}
+}
+function updateOnlineBtn(){const b=document.getElementById('btnOnline');if(!b)return;
+  b.innerHTML=onlineMode?'🟢 ออนไลน์':'⚪ ออฟไลน์';
+  b.title=onlineMode?'กำลังซิงก์กับทุกคนแบบเรียลไทม์ — กดเพื่อปิด':'แก้เฉพาะเครื่องนี้ — กดเพื่อเปิดซิงก์ออนไลน์';}
+function setOnline(on){
+  if(on&&!initFirebase()){toast('เชื่อมต่อออนไลน์ไม่ได้ (Firebase ยังไม่โหลด หรือไม่มีเน็ต)');return;}
+  onlineMode=on; try{localStorage.setItem('seatplan_online',on?'1':'0');}catch(e){}
+  updateOnlineBtn();
+  if(on){subscribeCloud();toast('เปิดซิงก์ออนไลน์ — ทุกคนที่เปิดลิงก์นี้เห็นผังเดียวกัน');}
+  else{if(_fbUnsub){_fbUnsub();_fbUnsub=null;}toast('ปิดซิงก์ออนไลน์ (แก้เฉพาะเครื่องนี้)');}
+}
+function subscribeCloud(){
+  if(!fbDoc||_fbUnsub)return;
+  _fbUnsub=fbDoc.onSnapshot(snap=>{
+    if(!snap.exists){if(PEOPLE&&PEOPLE.length)pushCloud(true);return;}   // คลาวด์ว่าง → อัปโหลดของเราขึ้น
+    const d=snap.data(); if(!d||d.client===_clientId)return;             // ข้ามการเขียนของเราเอง
+    applyRemote(d);
+  }, err=>{toast('ซิงก์ออนไลน์ขัดข้อง: '+(err.code||err.message||''));});
+}
+function applyRemote(d){
+  try{ _applyingRemote=true;
+    if(d.people){const pp=JSON.parse(d.people);if(pp&&pp.length){BASE_PEOPLE=pp;PEOPLE=BASE_PEOPLE.map(x=>({...x}));rebuild();}}
+    if(d.state){state=JSON.parse(d.state);}
+    try{localStorage.setItem(LS_KEY,JSON.stringify(state));if(BASE_PEOPLE)localStorage.setItem(LS_DATA,JSON.stringify(BASE_PEOPLE));}catch(e){}
+    selTable=null; syncControls(); render(); if(typeof seedUndo==='function')seedUndo();
+    const c=document.getElementById('cover'); if(c&&state&&state.tables&&state.tables.length)c.classList.remove('on');
+  }catch(e){console.error('applyRemote',e);} finally{_applyingRemote=false;}
+}
+function pushCloud(immediate){
+  if(!onlineMode||!fbDoc||_applyingRemote)return;
+  clearTimeout(_cloudTimer);
+  const doWrite=async()=>{try{
+      await fbDoc.set({people:JSON.stringify(BASE_PEOPLE),state:JSON.stringify(state),evtName:(state&&state.evtName)||'',client:_clientId,updatedAt:Date.now()});
+    }catch(e){const m=e.code||e.message||'';toast('บันทึกออนไลน์ไม่สำเร็จ'+(m?(': '+m):''));}};
+  if(immediate)doWrite(); else _cloudTimer=setTimeout(doWrite,1200);
+}
+
 // ---------- อ่านไฟล์ Excel/CSV ที่หัวคอลัมน์เหมือนเดิม แล้วจัดกลุ่มเอง ----------
 function buildPeople(rows){
   const H=(rows[0]||[]).map(h=>String(h==null?'':h).trim());
@@ -677,6 +726,7 @@ function save(){
   const s=JSON.stringify(state);
   if(_undo[_undo.length-1]!==s){_undo.push(s);if(_undo.length>_UNDO_MAX)_undo.shift();_redo=[];}
   updateUndoBtns();
+  if(onlineMode)pushCloud();                              // ซิงก์ขึ้นคลาวด์ (หน่วงเวลา 1.2 วิ)
 }
 function _restore(s){_undoBusy=true;state=JSON.parse(s);_persist();selTable=null;syncControls();render();_undoBusy=false;updateUndoBtns();}
 function undo(){ if(_undo.length<2){toast('ไม่มีรายการให้ย้อนกลับ');return;} _redo.push(_undo.pop()); _restore(_undo[_undo.length-1]); toast('↶ ย้อนกลับแล้ว'); }
@@ -1744,6 +1794,7 @@ document.getElementById('gSearch').oninput=renderGSearch;
 document.querySelectorAll('[data-addtype]').forEach(btn=>btn.onclick=()=>addEmptyTable(btn.dataset.addtype));
 document.getElementById('btnUndo').onclick=undo;
 document.getElementById('btnRedo').onclick=redo;
+document.getElementById('btnOnline').onclick=()=>setOnline(!onlineMode);
 document.addEventListener('keydown',e=>{
   if(!(e.ctrlKey||e.metaKey))return;
   const k=e.key.toLowerCase();const tag=(e.target.tagName||'').toLowerCase();
@@ -1827,5 +1878,9 @@ rebuild();syncControls();
 if(state.tables&&state.tables.length){render();}  // เตรียมหน้าไว้เบื้องหลัง cover
 seedUndo();                                       // ตั้งต้นประวัติย้อนกลับจากสถานะปัจจุบัน
 setupCover();showCover();
+// เริ่มซิงก์ออนไลน์ (เปิดไว้เป็นค่าเริ่มต้น เว้นแต่ผู้ใช้ปิดไว้)
+onlineMode=(localStorage.getItem('seatplan_online')!=='0');
+if(onlineMode){ if(initFirebase())subscribeCloud(); else onlineMode=false; }
+updateOnlineBtn();
 </script>
 </body></html>
