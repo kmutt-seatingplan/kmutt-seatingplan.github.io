@@ -555,10 +555,11 @@ function updateOnlineBtn(){const b=document.getElementById('btnOnline');if(!b)re
   b.innerHTML=onlineMode?'🟢 ออนไลน์':'⚪ ออฟไลน์';
   b.title=onlineMode?'กำลังซิงก์กับทุกคนแบบเรียลไทม์ — กดเพื่อปิด':'แก้เฉพาะเครื่องนี้ — กดเพื่อเปิดซิงก์ออนไลน์';}
 function setOnline(on){
-  if(on&&!initFirebase()){toast('เชื่อมต่อออนไลน์ไม่ได้ (Firebase ยังไม่โหลด หรือไม่มีเน็ต)');return;}
+  if(on&&typeof firebase==='undefined'){toast('เชื่อมต่อออนไลน์ไม่ได้ (Firebase ยังโหลดไม่เสร็จ รอสักครู่แล้วลองใหม่)');return;}
+  if(on&&!initFirebase()){toast('เชื่อมต่อออนไลน์ไม่ได้');return;}
   onlineMode=on; try{localStorage.setItem('seatplan_online',on?'1':'0');}catch(e){}
   updateOnlineBtn();
-  if(on){subscribeCloud();toast('เปิดซิงก์ออนไลน์ — ทุกคนที่เปิดลิงก์นี้เห็นผังเดียวกัน');}
+  if(on){_onlineStarted=true;subscribeCloud();toast('เปิดซิงก์ออนไลน์ — ทุกคนที่เปิดลิงก์นี้เห็นผังเดียวกัน');}
   else{if(_fbUnsub){_fbUnsub();_fbUnsub=null;}toast('ปิดซิงก์ออนไลน์ (แก้เฉพาะเครื่องนี้)');}
 }
 function subscribeCloud(){
@@ -575,7 +576,6 @@ function applyRemote(d){
     if(d.state){state=JSON.parse(d.state);}
     try{localStorage.setItem(LS_KEY,JSON.stringify(state));if(BASE_PEOPLE)localStorage.setItem(LS_DATA,JSON.stringify(BASE_PEOPLE));}catch(e){}
     selTable=null; syncControls(); render(); if(typeof seedUndo==='function')seedUndo();
-    const c=document.getElementById('cover'); if(c&&state&&state.tables&&state.tables.length)c.classList.remove('on');
   }catch(e){console.error('applyRemote',e);} finally{_applyingRemote=false;}
 }
 let _pendingCloud=false;
@@ -1885,6 +1885,7 @@ document.getElementById('coverGo').onclick=()=>{
   else if(!hadTables){autoArrange();}                        // งานใหม่ยังไม่มีโต๊ะ → จัดผัง
   else{save();render();}                                     // มีผังเดิม → เข้าใช้งานต่อ
   syncControls();hideCover();
+  startOnlineSync();                                          // เริ่มซิงก์ออนไลน์หลังเข้าหน้าจัดผังแล้ว
 };
 
 rebuild();
@@ -1894,15 +1895,18 @@ rebuild();syncControls();
 render();                                          // แสดงหน้าไว้เบื้องหลัง cover (ว่าง = ข้อความชวนอัปโหลด)
 seedUndo();                                       // ตั้งต้นประวัติย้อนกลับจากสถานะปัจจุบัน
 setupCover();showCover();
-// เริ่มซิงก์ออนไลน์ (เปิดไว้เป็นค่าเริ่มต้น) — รอ Firebase โหลดแบบไม่บล็อกหน้า ถ้าโหลดไม่ได้ใน 10 วิ → ออฟไลน์
+// ค่าเริ่มต้นออนไลน์ (เปิดไว้) — แต่จะเริ่มเชื่อม Firebase หลังผู้ใช้กดเข้าหน้าจัดผังแล้วเท่านั้น (ไม่ยุ่งกับหน้าแรก)
 onlineMode=(localStorage.getItem('seatplan_online')!=='0');
-updateOnlineBtn();
-if(onlineMode){
+let _onlineStarted=false;
+function startOnlineSync(){
+  if(_onlineStarted||!onlineMode){updateOnlineBtn();return;}
+  _onlineStarted=true;updateOnlineBtn();
   let _tries=0;
   const _fbWait=setInterval(()=>{
     if(typeof firebase!=='undefined'){clearInterval(_fbWait);if(initFirebase())subscribeCloud();else{onlineMode=false;updateOnlineBtn();}}
     else if(++_tries>50){clearInterval(_fbWait);onlineMode=false;updateOnlineBtn();}  // ~10 วิ → ใช้งานออฟไลน์
   },200);
 }
+updateOnlineBtn();
 </script>
 </body></html>
