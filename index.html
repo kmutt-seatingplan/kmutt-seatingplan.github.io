@@ -11,6 +11,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/2.0.4/qrcode.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.0/firebase-app-compat.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.0/firebase-firestore-compat.min.js"></script>
 <style>
@@ -284,6 +285,10 @@
   #tentRender .tt-num{font-size:150px;font-weight:800;line-height:.9;color:#111}
   #tentRender .tt-name{font-size:28px;font-weight:700;margin-top:18px;color:#222;line-height:1.2;word-break:break-word}
   #tentRender .tt-ev{font-size:15px;color:#888;margin-top:12px;line-height:1.3;word-break:break-word}
+  #tentRender .tt-qr{display:flex;gap:16px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+  #tentRender .tt-qr1{display:flex;flex-direction:column;align-items:center;gap:4px}
+  #tentRender .tt-qr1 img{width:110px;height:110px;display:block}
+  #tentRender .tt-qr1 div{font-size:15px;font-weight:700;color:#444}
   /* ---- รายชื่อรายโต๊ะ (render นอกจอเพื่อทำ PDF) ---- */
   #rosterRender{width:760px;background:#fff;color:#111;padding:28px 30px;font-size:13px;box-sizing:border-box}
   #rosterRender h2{font-size:17px;margin:0 0 10px}
@@ -477,6 +482,14 @@
     <label class="tchoice"><input type="radio" name="tentScope" value="some"> เลือกเฉพาะบางโต๊ะ</label>
     <input type="text" id="tentRange" placeholder="เช่น 1-10, 15, 20-22" autocomplete="off" disabled>
     <div style="font-size:12px;color:var(--muted)">ใส่เลขโต๊ะ คั่นด้วยจุลภาค ( , ) หรือระบุช่วงด้วยขีด ( - )</div>
+  </div>
+  <div class="mb" style="border-top:1px solid var(--line2);padding-top:10px">
+    <div style="font-size:13px;font-weight:600;margin-bottom:6px">📱 QR code บนป้าย (ใส่หรือเว้นว่างก็ได้)</div>
+    <label style="font-size:12px;color:var(--muted)">ลิงก์เมนูอาหาร</label>
+    <input type="text" id="tentMenuUrl" placeholder="เช่น https://..." autocomplete="off" style="margin-bottom:8px">
+    <label style="font-size:12px;color:var(--muted)">ลิงก์กำหนดการ</label>
+    <input type="text" id="tentSchedUrl" placeholder="เช่น https://..." autocomplete="off">
+    <div style="font-size:12px;color:var(--muted);margin-top:4px">ใส่ลิงก์แล้วจะแปะ QR code บนป้ายให้ผู้นั่งสแกนได้ (ใช้ลิงก์เดียวกันทุกโต๊ะ)</div>
   </div>
   <div class="mf"><button class="ghost" data-close>ยกเลิก</button><button class="primary" id="tentGo">สร้าง PDF</button></div>
 </div></div>
@@ -723,7 +736,7 @@ function baseGroupFor(p,et){return (et==='newyear' && p.group==='ผู้เก
 function freshState(){
   const et=(state&&state.eventType)||'retire';
   const groupOf={}; PEOPLE.forEach(p=>groupOf[p.id]=baseGroupFor(p,et));
-  return {evtName:"",groupOf,tables:[],nextTable:1,studentTables:2,reserveTables:3,performerTables:1,execTables:0,dim:{},extra:[],removed:[],eventType:et,retireePos:(state&&state.retireePos)||'front'};
+  return {evtName:"",groupOf,tables:[],nextTable:1,studentTables:2,reserveTables:3,performerTables:1,execTables:0,dim:{},extra:[],removed:[],eventType:et,retireePos:(state&&state.retireePos)||'front',menuUrl:"",schedUrl:""};
 }
 function setEventType(et){
   state.eventType=et;
@@ -1702,9 +1715,24 @@ function runHealthCheck(){
 document.getElementById('btnCheck').onclick=()=>{runHealthCheck();document.getElementById('mCheck').classList.add('on');};
 
 // ---------- ป้ายตั้งโต๊ะ (tent พับได้ 2 ด้าน) → ไฟล์ PDF ----------
+// สร้าง QR เป็น data URI (gif) ด้วย qrcode-generator — html2canvas จับภาพได้ ไม่ต้องต่อเน็ตตอนสร้าง
+function qrDataUrl(text,cell){
+  if(typeof qrcode==='undefined'||!text)return '';
+  try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createDataURL(cell||4,2);}
+  catch(e){return '';}
+}
+function tentQrHtml(){
+  const menu=(state.menuUrl||'').trim(), sched=(state.schedUrl||'').trim();
+  if(!menu&&!sched)return '';
+  let h='<div class="tt-qr">';
+  if(menu){const u=qrDataUrl(menu,4);if(u)h+='<div class="tt-qr1"><img src="'+u+'"><div>เมนูอาหาร</div></div>';}
+  if(sched){const u=qrDataUrl(sched,4);if(u)h+='<div class="tt-qr1"><img src="'+u+'"><div>กำหนดการ</div></div>';}
+  return h+'</div>';
+}
 function tentFaceHtml(no,name){
   const ev=enc(state.evtName||'');
-  return '<div class="tt-top">โต๊ะที่</div><div class="tt-num">'+no+'</div><div class="tt-name">'+name+'</div>'+(ev?'<div class="tt-ev">'+ev+'</div>':'');
+  return '<div class="tt-top">โต๊ะที่</div><div class="tt-num">'+no+'</div><div class="tt-name">'+name+'</div>'
+    +(ev?'<div class="tt-ev">'+ev+'</div>':'')+tentQrHtml();
 }
 // ป้าย 3 เหลี่ยมตั้งแนวตั้ง (พับได้): เลขโต๊ะ 2 ด้าน (อ่านตรงทั้งคู่) + ด้านหลัง + แถบกาว เส้นพับแนวตั้ง
 function tentHtml(no,label){
@@ -1769,6 +1797,8 @@ document.getElementById('btnTents').onclick=()=>{
   document.getElementById('tentTotal').textContent=flat.length;
   document.querySelector('input[name="tentScope"][value="all"]').checked=true;
   const rg=document.getElementById('tentRange');rg.value='';rg.disabled=true;
+  document.getElementById('tentMenuUrl').value=state.menuUrl||'';   // โหลดลิงก์ที่เคยกรอก
+  document.getElementById('tentSchedUrl').value=state.schedUrl||'';
   document.getElementById('mTents').classList.add('on');
 };
 document.querySelectorAll('input[name="tentScope"]').forEach(r=>r.onchange=()=>{
@@ -1777,6 +1807,9 @@ document.querySelectorAll('input[name="tentScope"]').forEach(r=>r.onchange=()=>{
 });
 document.getElementById('tentRange').oninput=()=>{document.querySelector('input[name="tentScope"][value="some"]').checked=true;document.getElementById('tentRange').disabled=false;};
 document.getElementById('tentGo').onclick=()=>{
+  state.menuUrl=document.getElementById('tentMenuUrl').value.trim();   // บันทึกลิงก์ QR (ใช้ทุกโต๊ะ)
+  state.schedUrl=document.getElementById('tentSchedUrl').value.trim();
+  save();
   const scope=document.querySelector('input[name="tentScope"]:checked').value;
   const flat=orderedTables();
   if(scope==='all'){document.getElementById('mTents').classList.remove('on');exportTentsPdf();return;}
