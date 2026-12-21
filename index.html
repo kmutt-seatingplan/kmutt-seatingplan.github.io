@@ -11,8 +11,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.0/firebase-app-compat.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.0/firebase-firestore-compat.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.0/firebase-app-compat.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.0/firebase-firestore-compat.js"></script>
 <style>
   :root{
     --bg:#f4f5f7; --panel:#ffffff; --ink:#1f2430; --muted:#6b7280;
@@ -1894,9 +1894,15 @@ rebuild();syncControls();
 render();                                          // แสดงหน้าไว้เบื้องหลัง cover (ว่าง = ข้อความชวนอัปโหลด)
 seedUndo();                                       // ตั้งต้นประวัติย้อนกลับจากสถานะปัจจุบัน
 setupCover();showCover();
-// เริ่มซิงก์ออนไลน์ (เปิดไว้เป็นค่าเริ่มต้น เว้นแต่ผู้ใช้ปิดไว้)
+// เริ่มซิงก์ออนไลน์ (เปิดไว้เป็นค่าเริ่มต้น) — รอ Firebase โหลดแบบไม่บล็อกหน้า ถ้าโหลดไม่ได้ใน 10 วิ → ออฟไลน์
 onlineMode=(localStorage.getItem('seatplan_online')!=='0');
-if(onlineMode){ if(initFirebase())subscribeCloud(); else onlineMode=false; }
 updateOnlineBtn();
+if(onlineMode){
+  let _tries=0;
+  const _fbWait=setInterval(()=>{
+    if(typeof firebase!=='undefined'){clearInterval(_fbWait);if(initFirebase())subscribeCloud();else{onlineMode=false;updateOnlineBtn();}}
+    else if(++_tries>50){clearInterval(_fbWait);onlineMode=false;updateOnlineBtn();}  // ~10 วิ → ใช้งานออฟไลน์
+  },200);
+}
 </script>
 </body></html>
