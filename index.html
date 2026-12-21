@@ -257,9 +257,9 @@
   #exportFloor .exp-title{font-size:18px;font-weight:700;text-align:center;margin-bottom:6px}
   #exportFloor .exp-stage{background:#333;color:#fff;text-align:center;padding:7px;border-radius:8px;max-width:520px;margin:0 auto 12px;font-weight:600;font-size:13px}
   #exportFloor .exp-rows{display:flex;flex-direction:column;gap:8px}
-  #exportFloor .exp-row{display:grid;grid-template-columns:22px repeat(5,1fr) 26px repeat(5,1fr) 22px;gap:6px;align-items:stretch}
+  #exportFloor .exp-row{display:grid;grid-template-columns:22px repeat(5,1fr) 32px repeat(5,1fr) 22px;gap:6px;align-items:stretch}
   #exportFloor .exp-rn{display:grid;place-items:center;font-size:11px;font-weight:700;color:#666}
-  #exportFloor .exp-aisle{display:grid;place-items:center;font-size:8px;color:#999;writing-mode:vertical-rl;letter-spacing:.15em}
+  #exportFloor .exp-aisle{display:grid;place-items:center;font-size:13px;font-weight:600;color:#555;writing-mode:vertical-rl;letter-spacing:.08em;white-space:nowrap}
   #exportFloor .exp-cell{border:1px solid #bbb;border-radius:8px;padding:6px;min-height:52px;display:flex;flex-direction:column;gap:2px;background:#fff;align-items:center;justify-content:center;text-align:center}
   #exportFloor .exp-cell.exp-empty{border:none;background:transparent}
   #exportFloor .exp-cell.zf{background:#fff8ec;border-color:#e2c67e}
@@ -497,6 +497,8 @@
     <div class="exphdr">ไฟล์ Excel</div>
     <button class="expopt" id="btnXlsx">📊 Excel-รายชื่อ+ผังโต๊ะ</button>
     <div class="exphdr">ผังโต๊ะ (แผนผัง)</div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 2px 8px">ขนาดกระดาษ PDF:
+      <select id="pdfSize" style="flex:none"><option value="a4">A4</option><option value="a3">A3 (ใหญ่ขึ้น)</option></select></label>
     <button class="expopt" id="btnExportImg">🖼️ บันทึกรูปผัง (PNG)</button>
     <button class="expopt" id="btnExportPdf">📄 บันทึก PDF ผัง</button>
     <button class="expopt" id="btnTents">🪧 ป้ายตั้งโต๊ะ PDF (พับตั้งได้)</button>
@@ -1497,20 +1499,17 @@ document.getElementById('btnPrint').onclick=async()=>{
 
 // ---------- ส่งออกผัง (ไม่มีจุดสี/จำนวนคน) ----------
 function expLabel(t){
-  if(t.label) return t.label;
-  if(!t.seats.length) return autoLabel(t);
-  // ผังส่งออก: ไม่เอาจำนวนคน — แสดงเฉพาะชื่อหน่วยงาน
-  return tableGroups(t).map(x=>disp(x.g)).join(' + ');
+  let s = t.label ? t.label : (!t.seats.length ? autoLabel(t) : tableGroups(t).map(x=>disp(x.g)).join(' + '));
+  return s.replace(/\s*\(ม\.\)/g,'').replace(/\s*\(รอจัดคน\)/g,'');  // ตัด (ม.) และ (รอจัดคน)
 }
 function expCell(t,num){
-  if(!t)return '<div class="exp-cell exp-empty"></div>';
-  const zone=(t.section==='FRONT')?'zf':(t.section==='BACK')?'zb':'';
-  return '<div class="exp-cell '+zone+'"><div class="exp-num">โต๊ะ '+num+'</div><div class="exp-lbl">'+enc(expLabel(t))+'</div></div>';
+  if(!t||t.kind==='reserve')return '<div class="exp-cell exp-empty"></div>';   // ตัดโต๊ะสำรองออกจากผัง
+  return '<div class="exp-cell"><div class="exp-num">โต๊ะ '+num+'</div><div class="exp-lbl">'+enc(expLabel(t))+'</div></div>';  // ไม่ใส่สีโซน
 }
 function buildExportFloor(){
   const flat=orderedTables();
   let h='<div class="exp-title">'+enc(state.evtName||'ผังโต๊ะจีน')+'</div>';
-  h+='<div class="exp-stage">▲ เวที / โต๊ะประธาน ▲</div><div class="exp-rows">';
+  h+='<div class="exp-stage">▲ เวที ▲</div><div class="exp-rows">';
   let rowNo=0;
   buildFloor().rows.forEach(cells=>{rowNo++;
     const left=cells.slice(0,5),right=cells.slice(5,10);
@@ -1554,7 +1553,8 @@ async function exportFloorPdf(){
   const JP=(window.jspdf&&window.jspdf.jsPDF)||window.jsPDF;
   if(!JP){toast('ไลบรารี PDF ยังโหลดไม่เสร็จ ลองอีกครั้ง');return;}
   const landscape=c.width>=c.height;
-  const pdf=new JP({orientation:landscape?'l':'p',unit:'pt',format:'a4'});
+  const fmt=((document.getElementById('pdfSize')||{}).value)||'a4';   // เลือกขนาดกระดาษ A4/A3
+  const pdf=new JP({orientation:landscape?'l':'p',unit:'pt',format:fmt});
   const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight(),m=18;
   const r=Math.min((pw-m*2)/c.width,(ph-m*2)/c.height),w=c.width*r,h=c.height*r;
   pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',(pw-w)/2,(ph-h)/2,w,h);
