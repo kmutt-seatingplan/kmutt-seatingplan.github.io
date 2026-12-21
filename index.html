@@ -268,18 +268,24 @@
   #exportFloor .exp-num{font-size:12px;font-weight:700}
   #exportFloor .exp-lbl{font-size:10.5px;color:#333;line-height:1.2;word-break:break-word}
   @media print{#exportFloor.show .exp-cell{break-inside:avoid}}
-  /* ---- ป้ายตั้งโต๊ะ (tent) A4 แนวนอน 3 คอลัมน์ → เรนเดอร์นอกจอเพื่อทำ PDF ---- */
+  /* ---- ป้ายตั้งโต๊ะ 3 เหลี่ยม (พับได้) A4 แนวนอน 2 ป้าย/แผ่น → เรนเดอร์นอกจอเพื่อทำ PDF ---- */
   #tentRender,#rosterRender{display:none}
   #tentRender.render,#rosterRender.render{display:block;position:fixed;left:-99999px;top:0;z-index:-1}
-  #tentRender .tpage{width:1123px;height:794px;background:#fff;display:flex;box-sizing:border-box}
-  #tentRender .tcol{flex:1;display:flex;flex-direction:column;box-sizing:border-box;border-right:1px dashed #c4c4c4;position:relative}
-  #tentRender .tcol:last-child{border-right:none}
-  #tentRender .tcol-empty{border-right:1px dashed #c4c4c4}
-  #tentRender .tface{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:2px solid #222;border-radius:12px;margin:9px;padding:10px;box-sizing:border-box;overflow:hidden}
-  #tentRender .tt-top{font-size:46px;font-weight:700;color:#333;line-height:1;margin-bottom:4px}
-  #tentRender .tt-num{font-size:200px;font-weight:800;line-height:.95;color:#111}
-  #tentRender .tt-name{font-size:30px;font-weight:700;margin-top:16px;color:#222;line-height:1.2;word-break:break-word}
-  #tentRender .tt-ev{font-size:15px;color:#888;margin-top:12px;line-height:1.3;word-break:break-word}
+  #tentRender .tpage{width:1123px;height:794px;background:#fff;display:flex;box-sizing:border-box;padding:12px;gap:16px}
+  #tentRender .tent{flex:1;display:flex;flex-direction:column;box-sizing:border-box;border:1.5px solid #333}
+  #tentRender .tent-empty{flex:1;visibility:hidden}
+  #tentRender .tpanel{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;overflow:hidden;padding:8px}
+  #tentRender .tflip{transform:rotate(180deg)}
+  #tentRender .tbase{color:#b4b4b4;font-size:22px;font-weight:600}
+  #tentRender .tfold{height:20px;display:flex;align-items:center;justify-content:center;border-top:2px dashed #cc4433}
+  #tentRender .tfold span{background:#fff;padding:0 12px;font-size:13px;color:#cc4433;font-weight:700;letter-spacing:.14em}
+  #tentRender .tglue{height:54px;display:flex;align-items:center;justify-content:center;text-align:center;border-top:2px dashed #cc4433;
+    background:repeating-linear-gradient(45deg,#f4f4f4,#f4f4f4 7px,#e6e6e6 7px,#e6e6e6 14px)}
+  #tentRender .tglue span{font-size:13px;color:#777;font-weight:600;padding:0 8px}
+  #tentRender .tt-top{font-size:26px;font-weight:700;color:#333;line-height:1;margin-bottom:2px}
+  #tentRender .tt-num{font-size:118px;font-weight:800;line-height:.9;color:#111}
+  #tentRender .tt-name{font-size:22px;font-weight:700;margin-top:8px;color:#222;line-height:1.15;word-break:break-word}
+  #tentRender .tt-ev{font-size:13px;color:#888;margin-top:6px;line-height:1.2;word-break:break-word}
   /* ---- รายชื่อรายโต๊ะ (render นอกจอเพื่อทำ PDF) ---- */
   #rosterRender{width:760px;background:#fff;color:#111;padding:28px 30px;font-size:13px;box-sizing:border-box}
   #rosterRender h2{font-size:17px;margin:0 0 10px}
@@ -1702,6 +1708,19 @@ function tentFaceHtml(no,name){
   const ev=enc(state.evtName||'');
   return '<div class="tt-top">โต๊ะที่</div><div class="tt-num">'+no+'</div><div class="tt-name">'+name+'</div>'+(ev?'<div class="tt-ev">'+ev+'</div>':'');
 }
+// ป้าย 3 เหลี่ยม (พับได้): ด้านเลขโต๊ะ 2 ด้าน (ด้านที่ 2 กลับหัวให้อ่านได้จากอีกฝั่ง) + ฐาน + แถบกาว พร้อมเส้นประ "พับ"
+function tentHtml(no,label){
+  const face=tentFaceHtml(no,label);
+  return '<div class="tent">'
+    +'<div class="tpanel tface">'+face+'</div>'
+    +'<div class="tfold"><span>– – – พับ – – –</span></div>'
+    +'<div class="tpanel tface tflip">'+face+'</div>'
+    +'<div class="tfold"><span>– – – พับ – – –</span></div>'
+    +'<div class="tpanel tbase">โต๊ะที่ '+no+' · ด้านฐาน</div>'
+    +'<div class="tfold"><span>– – – พับ – – –</span></div>'
+    +'<div class="tglue"><span>▓ ทากาวแถบนี้ แล้วม้วนประกบด้านหลังของด้านแรก ให้เป็นทรง 3 เหลี่ยม ▓</span></div>'
+    +'</div>';
+}
 function parseTableRange(str,max){
   const set=new Set();
   (str||'').split(/[,\s]+/).forEach(part=>{part=part.trim();if(!part)return;
@@ -1718,8 +1737,8 @@ async function exportTentsPdf(nums){
   const flat=orderedTables();
   if(!flat.length){toast('ยังไม่มีโต๊ะ — กด “จัดผังอัตโนมัติ” ก่อน');return;}
   const list=(nums&&nums.length)?nums.slice():flat.map((_,i)=>i+1);
-  const PER=3, pages=Math.ceil(list.length/PER);
-  toast('กำลังสร้าง PDF ป้ายตั้งโต๊ะ… ('+list.length+' โต๊ะ / '+pages+' แผ่น)');
+  const PER=2, pages=Math.ceil(list.length/PER);
+  toast('กำลังสร้าง PDF ป้ายตั้งโต๊ะ 3 เหลี่ยม… ('+list.length+' โต๊ะ / '+pages+' แผ่น)');
   const host=document.getElementById('tentRender');
   const pdf=new JP({orientation:'l',unit:'mm',format:'a4'});
   const PW=297,PH=210;
@@ -1729,8 +1748,8 @@ async function exportTentsPdf(nums){
       for(let j=0;j<PER;j++){
         const idx=p*PER+j;
         if(idx<list.length){const no=list[idx],t=flat[no-1];
-          cols+='<div class="tcol"><div class="tface">'+tentFaceHtml(no,enc(expLabel(t)))+'</div></div>';
-        } else cols+='<div class="tcol tcol-empty"></div>';
+          cols+=tentHtml(no,enc(expLabel(t)));
+        } else cols+='<div class="tent-empty"></div>';
       }
       host.innerHTML='<div class="tpage">'+cols+'</div>';
       host.classList.add('render');
