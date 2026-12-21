@@ -251,15 +251,16 @@
   #printRoster .pt h4{margin:0 0 4px;font-size:13px}
   #printRoster .pt ol{margin:0;padding-left:22px;font-size:12px;columns:2}
   /* ---- ส่งออกผัง (ไม่มีจุดสี/จำนวนคน) ---- */
-  #exportFloor{display:none;background:#fff;color:#111;padding:18px}
-  #exportFloor.render{display:block;position:fixed;left:-99999px;top:0;width:1120px;z-index:-1}
+  #exportFloor{display:none;background:#fff;color:#111;padding:10px}
+  #exportFloor.render{display:block;position:fixed;left:-99999px;top:0;width:1700px;z-index:-1}
   @media print{#exportFloor.show{display:block}}
   #exportFloor .exp-title{font-size:18px;font-weight:700;text-align:center;margin-bottom:6px}
   #exportFloor .exp-stage{background:#333;color:#fff;text-align:center;padding:7px;border-radius:8px;max-width:520px;margin:0 auto 12px;font-weight:600;font-size:13px}
   #exportFloor .exp-rows{display:flex;flex-direction:column;gap:8px}
   #exportFloor .exp-row{display:grid;grid-template-columns:22px repeat(5,1fr) 32px repeat(5,1fr) 22px;gap:6px;align-items:stretch}
   #exportFloor .exp-rn{display:grid;place-items:center;font-size:11px;font-weight:700;color:#666}
-  #exportFloor .exp-aisle{display:grid;place-items:center;font-size:13px;font-weight:600;color:#555;writing-mode:vertical-rl;letter-spacing:.08em;white-space:nowrap}
+  #exportFloor .exp-aisle{display:flex;align-items:center;justify-content:center;overflow:visible}
+  #exportFloor .exp-aisle span{display:inline-block;transform:rotate(90deg);transform-origin:center;white-space:nowrap;font-size:14px;font-weight:700;color:#555;letter-spacing:.06em}
   #exportFloor .exp-cell{border:1px solid #bbb;border-radius:8px;padding:6px;min-height:52px;display:flex;flex-direction:column;gap:2px;background:#fff;align-items:center;justify-content:center;text-align:center}
   #exportFloor .exp-cell.exp-empty{border:none;background:transparent}
   #exportFloor .exp-cell.zf{background:#fff8ec;border-color:#e2c67e}
@@ -1515,7 +1516,7 @@ function buildExportFloor(){
     const left=cells.slice(0,5),right=cells.slice(5,10);
     h+='<div class="exp-row"><div class="exp-rn">'+rowNo+'</div>';
     for(let k=0;k<5;k++)h+=expCell(left[k]?left[k].t:null,left[k]?left[k].no:0);
-    h+='<div class="exp-aisle">ทางเดิน</div>';
+    h+='<div class="exp-aisle"><span>ทางเดิน</span></div>';
     for(let k=0;k<5;k++)h+=expCell(right[k]?right[k].t:null,right[k]?right[k].no:0);
     h+='<div class="exp-rn">'+rowNo+'</div></div>';
   });
@@ -1538,10 +1539,10 @@ async function saveFile(filename,blob){
   try{browserDownload(filename,blob);toast('ดาวน์โหลด “'+filename+'” แล้ว');}
   catch(e){toast('บันทึกไฟล์ไม่สำเร็จ');}
 }
-async function renderFloorCanvas(){
+async function renderFloorCanvas(scale){
   if(typeof html2canvas==='undefined'){toast('ไลบรารียังโหลดไม่เสร็จ ลองอีกครั้ง');return null;}
   const host=document.getElementById('exportFloor');host.innerHTML=buildExportFloor();host.classList.add('render');
-  try{const c=await html2canvas(host,{backgroundColor:'#ffffff',scale:2});host.classList.remove('render');return c;}
+  try{const c=await html2canvas(host,{backgroundColor:'#ffffff',scale:scale||2});host.classList.remove('render');return c;}
   catch(e){host.classList.remove('render');toast('สร้างรูปไม่สำเร็จ');return null;}
 }
 async function exportFloorImg(){
@@ -1549,16 +1550,17 @@ async function exportFloorImg(){
   c.toBlob(async b=>{if(!b){toast('สร้างรูปไม่สำเร็จ');return;}await saveFile(cleanName()+'.png',b);},'image/png');
 }
 async function exportFloorPdf(){
-  toast('กำลังสร้าง PDF…');const c=await renderFloorCanvas();if(!c)return;
+  const fmt=((document.getElementById('pdfSize')||{}).value)||'a4';   // เลือกขนาดกระดาษ A4/A3
+  toast('กำลังสร้าง PDF…');
+  const c=await renderFloorCanvas(fmt==='a3'?3:2);if(!c)return;        // A3 เรนเดอร์ละเอียดขึ้น (คมชัดกว่า)
   const JP=(window.jspdf&&window.jspdf.jsPDF)||window.jsPDF;
   if(!JP){toast('ไลบรารี PDF ยังโหลดไม่เสร็จ ลองอีกครั้ง');return;}
   const landscape=c.width>=c.height;
-  const fmt=((document.getElementById('pdfSize')||{}).value)||'a4';   // เลือกขนาดกระดาษ A4/A3
   const pdf=new JP({orientation:landscape?'l':'p',unit:'pt',format:fmt});
-  const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight(),m=18;
+  const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight(),m=8;
   const r=Math.min((pw-m*2)/c.width,(ph-m*2)/c.height),w=c.width*r,h=c.height*r;
-  pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',(pw-w)/2,(ph-h)/2,w,h);
-  await saveFile(cleanName()+'.pdf',pdf.output('blob'));
+  pdf.addImage(c.toDataURL('image/jpeg',0.95),'JPEG',(pw-w)/2,(ph-h)/2,w,h);
+  await saveFile(cleanName()+(fmt==='a3'?'_A3':'')+'.pdf',pdf.output('blob'));
 }
 document.getElementById('btnExportPdf').onclick=exportFloorPdf;
 document.getElementById('btnExportImg').onclick=exportFloorImg;
