@@ -1521,9 +1521,16 @@ function expLabel(t){
   let s = t.label ? t.label : (!t.seats.length ? autoLabel(t) : tableGroups(t).map(x=>disp(x.g)).join(' + '));
   return s.replace(/\s*\(ม\.\)/g,'').replace(/\s*\(รอจัดคน\)/g,'');  // ตัด (ม.) และ (รอจัดคน)
 }
+// ป้ายในผัง: โต๊ะที่มีหลายหน่วยงานนั่งรวมกัน → ระบุจำนวนคนต่อหน่วยงานในวงเล็บ เช่น "ทรัพย์ (5) + SIT (4)"
+function expCellLabel(t){
+  if(t.label||!t.seats.length)return expLabel(t);
+  const gs=tableGroups(t);
+  if(gs.length>1)return gs.map(x=>disp(x.g)+' ('+x.n+')').join(' + ').replace(/\s*\(ม\.\)/g,'').replace(/\s*\(รอจัดคน\)/g,'');
+  return expLabel(t);
+}
 function expCell(t,num){
   if(!t||t.kind==='reserve')return '<div class="exp-cell exp-empty"></div>';   // ตัดโต๊ะสำรองออกจากผัง
-  return '<div class="exp-cell"><div class="exp-num">โต๊ะ '+num+'</div><div class="exp-lbl">'+enc(expLabel(t))+'</div></div>';  // ไม่ใส่สีโซน
+  return '<div class="exp-cell"><div class="exp-num">โต๊ะ '+num+'</div><div class="exp-lbl">'+enc(expCellLabel(t))+'</div></div>';  // ไม่ใส่สีโซน
 }
 function buildExportFloor(){
   const flat=orderedTables();
